@@ -2,9 +2,13 @@
 
 A SwiftUI control for entering one handwritten digit at a time. Draw with a finger, stylus, or mouse and read the prediction through a `Binding<Int?>`. Recognition runs on device with no external dependencies or model downloads.
 
-<p>
-  <img src="Documentation/light.png" width="260" alt="DigitPad in light mode recognizing a two-stroke 4 in indigo">
-  <img src="Documentation/dark.png" width="260" alt="DigitPad in dark mode recognizing a 6 in mint">
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="Documentation/dark.png">
+    <source media="(prefers-reduced-motion: reduce)" srcset="Documentation/light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="Documentation/demo-dark.gif">
+    <img src="Documentation/demo-light.gif" width="300" alt="Writing a 4 in two strokes, tapping the eraser, then writing a 6. DigitPad shows its prediction below the ink.">
+  </picture>
 </p>
 
 ## Quick start
