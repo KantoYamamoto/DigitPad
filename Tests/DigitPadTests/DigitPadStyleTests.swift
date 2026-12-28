@@ -1,10 +1,20 @@
 #if os(macOS)
 import AppKit
-import DigitPad
 import SwiftUI
 import XCTest
 
+@testable import DigitPad
+
 final class DigitPadStyleTests: XCTestCase {
+    func testAccessibilityStringsAreBundledInBothLanguages() throws {
+        let labels = ["Digit", "Empty", "Clear"]
+        for (language, expected) in [("en", labels), ("ja", ["数字入力", "未入力", "消去"])] {
+            let url = try XCTUnwrap(Bundle.module.url(forResource: language, withExtension: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(url: url))
+            XCTAssertEqual(labels.map { bundle.localizedString(forKey: $0, value: "missing", table: nil) }, expected)
+        }
+    }
+
     @MainActor
     private func render(_ content: some View) throws -> CGImage {
         // A fully transparent view can skip drawing. Give each render a cleared bitmap.

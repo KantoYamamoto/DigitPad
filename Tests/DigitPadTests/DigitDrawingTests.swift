@@ -44,12 +44,18 @@ final class DigitDrawingTests: XCTestCase {
 
     func testHandwriting() {
         for (digit, strokes) in digits.enumerated() {
-            var drawing = DigitDrawing()
-            for stroke in strokes {
-                drawing.append(stroke.map { CGPoint(x: Double($0.0) / 100, y: Double($0.1) / 100) })
+            for scale in [1.0, 0.5, 0.25] {
+                for offset in scale == 1 ? [0.0] : [0.0, (1 - scale) / 2, 1 - scale] {
+                    var drawing = DigitDrawing()
+                    for stroke in strokes {
+                        let points = stroke.map { x, y in
+                            CGPoint(x: offset + scale * Double(x) / 100, y: offset + scale * Double(y) / 100)
+                        }
+                        XCTAssertNotNil(drawing.append(points))
+                    }
+                    XCTAssertEqual(drawing.prediction, digit, "Input \(digit), scale \(scale), offset \(offset)")
+                }
             }
-            XCTAssertEqual(drawing.prediction, digit, "Input: \(digit)")
-            XCTAssertEqual(drawing.strokes.count, strokes.count)
         }
     }
 
@@ -60,7 +66,7 @@ final class DigitDrawingTests: XCTestCase {
         XCTAssertNil(drawing.append([.zero, .zero]))
         XCTAssertNil(drawing.append([.zero, CGPoint(x: 0.01, y: 0.02)]))
         XCTAssertNil(drawing.prediction)
-        XCTAssertTrue(drawing.strokes.isEmpty)
+        XCTAssertTrue(drawing.path.isEmpty)
     }
 
     func testTapPreservesPreviousInk() {
@@ -69,7 +75,7 @@ final class DigitDrawingTests: XCTestCase {
         XCTAssertEqual(drawing.append(line), 1)
         XCTAssertNil(drawing.append([.zero, .zero]))
         XCTAssertEqual(drawing.prediction, 1)
-        XCTAssertEqual(drawing.strokes, [line])
+        XCTAssertEqual(drawing.path, DigitDrawing.path(for: line))
     }
 
     func testSmallOffCenterSeven() {

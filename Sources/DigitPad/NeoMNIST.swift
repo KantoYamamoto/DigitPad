@@ -8,6 +8,14 @@ import Foundation
 enum NeoMNIST {
     private static let seed = "+0GZe1hI-YUmra./_J&UyWxx=xq3f+2_e|#p&fw&0 &SsG-R.b%]Ho@9P"
 
+    // Start once at first appearance. Prediction can still initialize the table
+    // synchronously if used without a view.
+    private static let warmup = Task.detached(priority: .userInitiated) { _ = table }
+
+    static func prepare() {
+        _ = warmup
+    }
+
     // Flattened in the order [pixel][derivative axis (3)][gradient component (2)][digit (10)].
     private static let table: [Double] = {
         var result = [Double](repeating: 0, count: 784 * 6 * 10)

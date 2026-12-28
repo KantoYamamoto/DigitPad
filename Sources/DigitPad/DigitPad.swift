@@ -23,8 +23,7 @@ public struct DigitPad: View {
     @Environment(\.digitPadStyle) private var style
     @Environment(\.digitPadLineWidth) private var lineWidth
     @Environment(\.isEnabled) private var isEnabled
-    @State private var drawing = DigitDrawing()
-    @State private var currentStroke: [CGPoint] = []
+    @State private var input = DigitInput()
     @GestureState private var isDrawing = false
 
     /// Creates a pad that writes its latest prediction to a binding.
@@ -50,11 +49,10 @@ public struct DigitPad: View {
         }
         .modifier(CardAppearance(isActive: style == .card))
         .opacity(isEnabled ? 1 : 0.5)
-        .observeChange(of: value) { newValue in
-            if newValue != drawing.prediction { resetInk() }
-        }
+        .onAppear { NeoMNIST.prepare() }
+        .observeChange(of: value) { input.valueChanged(to: $0) }
         .observeChange(of: isDrawing) { active in
-            if !active { currentStroke = [] }
+            if !active { input.endDrag() }
         }
     }
 
@@ -76,9 +74,8 @@ public struct DigitPad: View {
                         }
                         Path { path in
                             let scale = CGAffineTransform(scaleX: side, y: side)
-                            for stroke in drawing.strokes + [currentStroke] {
-                                path.addPath(Path(DigitDrawing.path(for: stroke)), transform: scale)
-                            }
+                            path.addPath(Path(input.drawing.path), transform: scale)
+                            path.addPath(Path(DigitDrawing.path(for: input.currentStroke)), transform: scale)
                         }
                         .stroke(.tint, style: StrokeStyle(
                             lineWidth: lineWidth ?? side * 0.046, lineCap: .round, lineJoin: .round
@@ -86,21 +83,24 @@ public struct DigitPad: View {
                     }
                     .contentShape(Rectangle())
                     .gesture(gesture(side: side))
+                    // Ink follows physical coordinates even when the controls read right to left.
+                    .environment(\.layoutDirection, .leftToRight)
                 }
             }
             .clipped()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Digit")
-            .accessibilityValue(Text(value.map(String.init) ?? "Empty"))
+            .accessibilityLabel(Text("Digit", bundle: .module))
+            .accessibilityValue(value.map { Text(verbatim: String($0)) } ?? Text("Empty", bundle: .module))
             .accessibilityAdjustableAction { direction in
                 guard isEnabled else { return }
+                let digit = value.map { min(max($0, 0), 9) }
                 switch direction {
-                case .increment: value = min((value ?? -1) + 1, 9)
-                case .decrement: value = max((value ?? 10) - 1, 0)
+                case .increment: value = min((digit ?? -1) + 1, 9)
+                case .decrement: value = max((digit ?? 10) - 1, 0)
                 @unknown default: break
                 }
             }
-            .accessibilityAction(named: "Clear") { if isEnabled { clear() } }
+            .accessibilityAction(named: Text("Clear", bundle: .module)) { if isEnabled { clear() } }
     }
 
     private var controls: some View {
@@ -114,7 +114,7 @@ public struct DigitPad: View {
                 .accessibilityHidden(true)
             Spacer(minLength: 0)
             Button(action: clear) {
-                Label("Clear", systemImage: "eraser")
+                Label { Text("Clear", bundle: .module) } icon: { Image(systemName: "eraser") }
                     .labelStyle(.iconOnly)
                     .foregroundStyle(.tint)
                     .frame(width: 44, height: 44)
@@ -133,19 +133,17 @@ public struct DigitPad: View {
             .updating($isDrawing) { _, active, _ in active = true }
             .onChanged { drag in
                 guard isEnabled, side > 0 else { return }
-                if currentStroke.isEmpty {
-                    currentStroke.append(normalize(drag.startLocation, side: side))
-                }
-                let point = normalize(drag.location, side: side)
-                if point != currentStroke.last { currentStroke.append(point) }
+                input.move(
+                    from: normalize(drag.startLocation, side: side),
+                    to: normalize(drag.location, side: side)
+                )
             }
             .onEnded { drag in
-                defer { currentStroke = [] }
-                guard isEnabled, side > 0, !currentStroke.isEmpty else { return }
-                currentStroke.append(normalize(drag.location, side: side))
-                if let digit = drawing.append(currentStroke) {
-                    value = digit
+                guard isEnabled, side > 0 else {
+                    input.endDrag()
+                    return
                 }
+                input.finish(at: normalize(drag.location, side: side), value: $value)
             }
     }
 
@@ -153,14 +151,8 @@ public struct DigitPad: View {
         CGPoint(x: min(max(point.x / side, 0), 1), y: min(max(point.y / side, 0), 1))
     }
 
-    private func resetInk() {
-        drawing = DigitDrawing()
-        currentStroke = []
-    }
-
     private func clear() {
-        resetInk()
-        value = nil
+        input.clear(value: $value)
     }
 }
 

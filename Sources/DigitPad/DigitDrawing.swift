@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Each stroke is a separate polyline in the unit square, with the origin at the top left.
 struct DigitDrawing {
-    private(set) var strokes: [[CGPoint]] = []
+    private(set) var path: CGPath = CGMutablePath()
     private(set) var prediction: Int?
 
     /// Returns the new prediction, or nil if the gesture was ignored.
@@ -14,11 +14,11 @@ struct DigitDrawing {
         // A tap or a slight tremor should neither predict zero nor disturb a previous digit.
         guard !bounds.isNull, max(bounds.width, bounds.height) >= 0.035 else { return nil }
 
-        let path = CGMutablePath()
-        for previous in strokes { path.addPath(Self.path(for: previous)) }
-        path.addPath(stroke)
-        guard let pixels = Self.rasterize(path) else { return nil }
-        strokes.append(points)
+        // Never mutate an accepted path while evaluating a tentative stroke.
+        guard let candidate = path.mutableCopy() else { return nil }
+        candidate.addPath(stroke)
+        guard let pixels = Self.rasterize(candidate) else { return nil }
+        path = candidate
         prediction = NeoMNIST.predict(pixels)
         return prediction
     }

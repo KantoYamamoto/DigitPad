@@ -28,7 +28,7 @@ struct ContentView: View {
         VStack {
             DigitPad(value: $digit)
                 .tint(.indigo)
-                .frame(width: 200)
+                .frame(maxWidth: 200)
                 .background(.indigo.opacity(0.08))
 
             Text(digit.map(String.init) ?? "Draw a digit")
@@ -41,7 +41,7 @@ struct ContentView: View {
 }
 ```
 
-**To erase the drawing, set the bound value to `nil`.** Any button or action with access to that state can clear both the ink and the prediction.
+**To erase the drawing, set the bound value to `nil`.** Any button or action with access to that state can clear both the ink and the prediction. Changing the bound value during a stroke cancels that stroke. Assigning `nil` when the value is already `nil` produces no change, so it cannot cancel the first stroke in progress.
 
 Each stroke updates the prediction using all the ink on the pad. Taps and very short marks are ignored. For multi-digit entry, let the user confirm each digit before appending it. The [DigitEntry example](Examples/DigitEntry.swift) includes an Xcode preview and preserves leading zeros.
 
@@ -67,7 +67,9 @@ The line width is in points and affects only the display. Omit it to scale the s
 
 Use `showsGuides` and `showsControls` to override these defaults independently. For example, to keep the guides and supply your own button, use `DigitPad(value: $digit, showsGuides: true)`. To keep the rounded card and hide its bottom row, use `DigitPad(value: $digit, showsControls: false).digitPadStyle(.card)`.
 
-The drawing area is square. Allow extra height for the controls when visible. Use `.disabled(true)` to prevent input. VoiceOver users can adjust the value and invoke Clear. Assigning a different digit to the binding clears the previous ink. The binding stores the number only.
+The drawing area is square. Allow extra height for the controls when visible. Use `.disabled(true)` to prevent input. VoiceOver users can adjust the value and invoke Clear. Assigning a different digit to the binding clears the previous ink. The binding stores the number only. If you supply a custom binding, make sure its getter reflects accepted writes immediately. DigitPad checks the resulting value before committing or clearing ink.
+
+The drawing area keeps the same physical coordinates in right-to-left layouts. The controls follow the surrounding layout direction. The package includes English and Japanese accessibility labels.
 
 ## Installation
 
@@ -76,7 +78,7 @@ Requires Swift 5.9 or later. Supports iOS and iPadOS 16+, Mac Catalyst 16+, macO
 In Xcode, choose **Add Package Dependencies**, enter `https://github.com/KantoYamamoto/DigitPad.git`, and add **DigitPad** to your target. For a Swift package, add this dependency to `Package.swift` and include `"DigitPad"` in your target's dependencies.
 
 ```swift
-.package(url: "https://github.com/KantoYamamoto/DigitPad.git", .upToNextMinor(from: "0.2.0"))
+.package(url: "https://github.com/KantoYamamoto/DigitPad.git", .upToNextMinor(from: "0.2.1"))
 ```
 
 ## Recognition and testing
@@ -85,7 +87,7 @@ DigitPad fits the strokes into a 20-pixel box, centers the ink by mass on a 28×
 
 On the original MNIST test set, the internal classifier matched the NumPy predictions on all 10,000 images and classified 9,511 correctly. **The 95.11% score applies to MNIST images.** Accuracy on live handwriting depends on stroke shape and writing style. Even a scribble can yield a digit, so let users review the result.
 
-Run `swift test` on macOS to exercise the complete stroke-to-digit pipeline with synthetic traces for 0–9, including a two-stroke 4, a small off-center 7, and accidental taps. The tests also check transparency, guides, and control visibility. They run offline. The [classifier project](https://github.com/KantoYamamoto/swift-neo-mnist) provides a separate MNIST verification script.
+Run `swift test` on macOS to exercise the complete stroke-to-digit pipeline with synthetic traces for 0–9, including a two-stroke 4, a small off-center 7, and accidental taps. The tests also cover interrupted gestures, rejected binding updates, transparency, guide and control visibility, and localization resources. They run offline. The [classifier project](https://github.com/KantoYamamoto/swift-neo-mnist) provides a separate MNIST verification script.
 
 ## Credits and license
 
