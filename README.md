@@ -9,9 +9,13 @@ A SwiftUI control for entering one handwritten digit at a time. Draw with a fing
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/demo-dark.gif">
     <img src="Documentation/demo-light.gif" width="300" alt="Writing a 4 in two strokes, tapping the eraser, then writing a 6. DigitPad shows its prediction below the ink.">
   </picture>
+  <br>
+  <em>The optional <code>.card</code> style adds guides, a prediction, and an eraser.</em>
 </p>
 
 ## Quick start
+
+`DigitPad(value: $digit)` gives you a transparent square that draws only the ink. The example below adds a background, a result label, and a separate Clear button.
 
 ```swift
 import DigitPad
@@ -21,16 +25,49 @@ struct ContentView: View {
     @State private var digit: Int?
 
     var body: some View {
-        DigitPad(value: $digit)
-            .tint(.indigo)
-            .frame(maxWidth: 240)
+        VStack {
+            DigitPad(value: $digit)
+                .tint(.indigo)
+                .frame(width: 200)
+                .background(.indigo.opacity(0.08))
+
+            Text(digit.map(String.init) ?? "Draw a digit")
+                .foregroundStyle(.purple)
+
+            Button("Clear") { digit = nil }
+                .disabled(digit == nil)
+        }
     }
 }
 ```
 
-The binding starts at `nil`. After each stroke, DigitPad predicts a digit from 0 through 9 using all the strokes on the pad. A second stroke can change the prediction. Tap the eraser or set `digit = nil` to clear the ink and start over. Taps and very short marks are ignored.
+**To erase the drawing, set the bound value to `nil`.** Any button or action with access to that state can clear both the ink and the prediction.
 
-For multi-digit entry, let the user confirm each digit before appending it. The [DigitEntry example](Examples/DigitEntry.swift) includes an Xcode preview and preserves leading zeros.
+Each stroke updates the prediction using all the ink on the pad. Taps and very short marks are ignored. For multi-digit entry, let the user confirm each digit before appending it. The [DigitEntry example](Examples/DigitEntry.swift) includes an Xcode preview and preserves leading zeros.
+
+## Appearance
+
+To get the built-in controls shown in the demo, use the card style. Set the ink and eraser color with `.tint` and the result text color with `.foregroundStyle`.
+
+```swift
+DigitPad(value: $digit)
+    .digitPadStyle(.card)
+    .tint(.indigo)
+    .foregroundStyle(.purple)
+    .digitPadLineWidth(8)
+    .frame(maxWidth: 240)
+```
+
+The line width is in points and affects only the display. Omit it to scale the stroke with the pad. Both `.digitPadStyle` and `.digitPadLineWidth` can also be applied to a parent view.
+
+| Style | Background and border | Center guides | Result and eraser |
+| --- | --- | --- | --- |
+| `.plain` (default) | None | Hidden | Hidden |
+| `.card` | Rounded panel | Visible | Visible |
+
+Use `showsGuides` and `showsControls` to override these defaults independently. For example, to keep the guides and supply your own button, use `DigitPad(value: $digit, showsGuides: true)`. To keep the rounded card and hide its bottom row, use `DigitPad(value: $digit, showsControls: false).digitPadStyle(.card)`.
+
+The drawing area is square. Allow extra height for the controls when visible. Use `.disabled(true)` to prevent input. VoiceOver users can adjust the value and invoke Clear. Assigning a different digit to the binding clears the previous ink. The binding stores the number only.
 
 ## Installation
 
@@ -39,26 +76,8 @@ Requires Swift 5.9 or later. Supports iOS and iPadOS 16+, Mac Catalyst 16+, macO
 In Xcode, choose **Add Package Dependencies**, enter `https://github.com/KantoYamamoto/DigitPad.git`, and add **DigitPad** to your target. For a Swift package, add this dependency to `Package.swift` and include `"DigitPad"` in your target's dependencies.
 
 ```swift
-.package(url: "https://github.com/KantoYamamoto/DigitPad.git", .upToNextMinor(from: "0.1.0"))
+.package(url: "https://github.com/KantoYamamoto/DigitPad.git", .upToNextMinor(from: "0.2.0"))
 ```
-
-## Custom controls
-
-Hide the center guides or the built-in result and eraser independently. The drawing area is square. The default controls add a row below it, so constrain the width and allow room for that row.
-
-```swift
-VStack {
-    DigitPad(value: $digit, showsGuides: false, showsControls: false)
-        .tint(.mint)
-        .frame(width: 160)
-
-    Text(digit.map(String.init) ?? "Draw a digit")
-    Button("Clear") { digit = nil }
-        .disabled(digit == nil)
-}
-```
-
-Use `.disabled(true)` to prevent input. VoiceOver users can adjust the value and invoke the Clear action. Setting a different digit from your app clears the previous ink and displays the supplied value. The binding stores the number only.
 
 ## Recognition and testing
 
@@ -66,7 +85,7 @@ DigitPad fits the strokes into a 20-pixel box, centers the ink by mass on a 28×
 
 On the original MNIST test set, the internal classifier matched the NumPy predictions on all 10,000 images and classified 9,511 correctly. **The 95.11% score applies to MNIST images.** Accuracy on live handwriting depends on stroke shape and writing style. Even a scribble can yield a digit, so let users review the result.
 
-Run `swift test` on macOS to exercise the complete stroke-to-digit pipeline with synthetic traces for 0–9, including a two-stroke 4, a small off-center 7, and accidental taps. The tests run offline. The [classifier project](https://github.com/KantoYamamoto/swift-neo-mnist) provides a separate MNIST verification script.
+Run `swift test` on macOS to exercise the complete stroke-to-digit pipeline with synthetic traces for 0–9, including a two-stroke 4, a small off-center 7, and accidental taps. The tests also check transparency, guides, and control visibility. They run offline. The [classifier project](https://github.com/KantoYamamoto/swift-neo-mnist) provides a separate MNIST verification script.
 
 ## Credits and license
 

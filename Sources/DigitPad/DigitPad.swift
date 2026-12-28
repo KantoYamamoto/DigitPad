@@ -1,6 +1,9 @@
 import SwiftUI
 
-/// A handwriting control for one decimal digit.
+/// A square handwriting surface for one decimal digit.
+///
+/// The default surface is transparent. Use `.tint(_:)` for the ink and
+/// `.foregroundStyle(_:)` for the result in the optional controls.
 ///
 ///     @State private var digit: Int?
 ///
@@ -12,10 +15,13 @@ import SwiftUI
 ///
 /// Each completed stroke updates the prediction using all the ink on the pad.
 /// Set the binding to `nil` to clear the pad before entering another digit.
+/// Use `.digitPadStyle(.card)` to include guides, a result, and an eraser.
 public struct DigitPad: View {
     @Binding private var value: Int?
-    private let showsGuides: Bool
-    private let showsControls: Bool
+    private let showsGuides: Bool?
+    private let showsControls: Bool?
+    @Environment(\.digitPadStyle) private var style
+    @Environment(\.digitPadLineWidth) private var lineWidth
     @Environment(\.isEnabled) private var isEnabled
     @State private var drawing = DigitDrawing()
     @State private var currentStroke: [CGPoint] = []
@@ -25,10 +31,10 @@ public struct DigitPad: View {
     ///
     /// - Parameters:
     ///   - value: A digit from 0 through 9, or `nil` for an empty pad.
-    ///   - showsGuides: Whether to show dashed center lines behind the ink.
-    ///   - showsControls: Whether to show the predicted digit and the Clear button.
-    ///     When hiding them, provide a way to reset the binding in your own UI.
-    public init(value: Binding<Int?>, showsGuides: Bool = true, showsControls: Bool = true) {
+    ///   - showsGuides: Overrides the style's default visibility of the center lines.
+    ///   - showsControls: Overrides the style's default visibility of the result and
+    ///     Clear button. When hidden, provide your own way to reset the binding.
+    public init(value: Binding<Int?>, showsGuides: Bool? = nil, showsControls: Bool? = nil) {
         _value = value
         self.showsGuides = showsGuides
         self.showsControls = showsControls
@@ -37,14 +43,12 @@ public struct DigitPad: View {
     public var body: some View {
         VStack(spacing: 0) {
             surface
-            if showsControls {
-                Divider().padding(.horizontal, 12)
+            if showsControls ?? (style == .card) {
+                Divider().foregroundStyle(Color.primary).padding(.horizontal, 12)
                 controls
             }
         }
-        .background(.primary.opacity(0.035))
-        .clipShape(outline)
-        .overlay(outline.strokeBorder(.primary.opacity(0.15)))
+        .modifier(CardAppearance(isActive: style == .card))
         .opacity(isEnabled ? 1 : 0.5)
         .observeChange(of: value) { newValue in
             if newValue != drawing.prediction { resetInk() }
@@ -54,10 +58,6 @@ public struct DigitPad: View {
         }
     }
 
-    private var outline: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
-    }
-
     private var surface: some View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
@@ -65,14 +65,14 @@ public struct DigitPad: View {
                 GeometryReader { proxy in
                     let side = min(proxy.size.width, proxy.size.height)
                     ZStack {
-                        if showsGuides {
+                        if showsGuides ?? (style == .card) {
                             Path { path in
                                 path.move(to: CGPoint(x: side / 2, y: 0))
                                 path.addLine(to: CGPoint(x: side / 2, y: side))
                                 path.move(to: CGPoint(x: 0, y: side / 2))
                                 path.addLine(to: CGPoint(x: side, y: side / 2))
                             }
-                            .stroke(.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 5]))
+                            .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 5]))
                         }
                         Path { path in
                             let scale = CGAffineTransform(scaleX: side, y: side)
@@ -80,7 +80,9 @@ public struct DigitPad: View {
                                 path.addPath(Path(DigitDrawing.path(for: stroke)), transform: scale)
                             }
                         }
-                        .stroke(.tint, style: StrokeStyle(lineWidth: side * 0.046, lineCap: .round, lineJoin: .round))
+                        .stroke(.tint, style: StrokeStyle(
+                            lineWidth: lineWidth ?? side * 0.046, lineCap: .round, lineJoin: .round
+                        ))
                     }
                     .contentShape(Rectangle())
                     .gesture(gesture(side: side))
@@ -105,7 +107,7 @@ public struct DigitPad: View {
         HStack {
             Image(systemName: "number")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
                 .accessibilityHidden(true)
             Text(value.map(String.init) ?? "–")
                 .font(.title2.weight(.semibold).monospacedDigit())
@@ -159,6 +161,22 @@ public struct DigitPad: View {
     private func clear() {
         resetInk()
         value = nil
+    }
+}
+
+private struct CardAppearance: ViewModifier {
+    let isActive: Bool
+
+    func body(content: Content) -> some View {
+        if isActive {
+            let outline = RoundedRectangle(cornerRadius: 18, style: .continuous)
+            content
+                .background(Color.primary.opacity(0.035))
+                .clipShape(outline)
+                .overlay(outline.strokeBorder(Color.primary.opacity(0.15)))
+        } else {
+            content
+        }
     }
 }
 

@@ -13,7 +13,10 @@ struct DigitEntry: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             DigitPad(value: $digit)
+                .digitPadStyle(.card)
                 .tint(.indigo)
+                .foregroundStyle(.purple)
+                .digitPadLineWidth(8)
                 .frame(maxWidth: 240)
             HStack {
                 Button("Delete") {
