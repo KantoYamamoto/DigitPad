@@ -9,9 +9,12 @@ let package = Package(
     targets: [
         .target(
             name: "DigitPadExample",
-            dependencies: [.product(name: "DigitPad", package: "DigitPad")],
+            dependencies: [
+                .product(name: "DigitPad", package: "DigitPad"),
+                .product(name: "DigitPadKana", package: "DigitPad")
+            ],
             path: ".",
-            sources: ["DigitEntry.swift"]
+            sources: ["DigitEntry.swift", "CharacterEntry.swift"]
         )
     ]
 )

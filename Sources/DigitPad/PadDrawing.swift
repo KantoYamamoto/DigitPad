@@ -1,26 +1,36 @@
 import CoreGraphics
 
 /// Each stroke is a separate polyline in the unit square, with the origin at the top left.
-struct DigitDrawing {
+struct PadDrawing<Value> {
     private(set) var path: CGPath = CGMutablePath()
-    private(set) var prediction: Int?
+    private(set) var strokes: [[CGPoint]] = []
+    private(set) var prediction: Value?
 
-    /// Returns the new prediction, or nil if the gesture was ignored.
-    @discardableResult
-    mutating func append(_ points: [CGPoint]) -> Int? {
-        guard points.count > 1 else { return nil }
+    /// A valid stroke can be part of a character even before it has a prediction.
+    mutating func append(_ points: [CGPoint], recognize: (PadDrawing) -> Value?) -> Bool {
+        guard Self.isInBounds(points), Self.isLongEnough(points),
+              let candidate = path.mutableCopy() else { return false }
         let stroke = Self.path(for: points)
-        let bounds = stroke.boundingBoxOfPath
-        // A tap or a slight tremor should neither predict zero nor disturb a previous digit.
-        guard !bounds.isNull, max(bounds.width, bounds.height) >= 0.035 else { return nil }
-
-        // Never mutate an accepted path while evaluating a tentative stroke.
-        guard let candidate = path.mutableCopy() else { return nil }
         candidate.addPath(stroke)
-        guard let pixels = Self.rasterize(candidate) else { return nil }
         path = candidate
-        prediction = NeoMNIST.predict(pixels)
-        return prediction
+        strokes.append(points)
+        prediction = recognize(self)
+        return true
+    }
+
+    static func isInBounds(_ points: [CGPoint]) -> Bool {
+        points.allSatisfy { (0...1).contains($0.x) && (0...1).contains($0.y) }
+    }
+
+    // Apply the same tap filter to drag gestures and prerecorded strokes.
+    static func isLongEnough(_ points: [CGPoint]) -> Bool {
+        guard let first = points.first else { return false }
+        var bounds = CGRect(origin: first, size: .zero)
+        for point in points.dropFirst() {
+            bounds = bounds.union(CGRect(origin: point, size: .zero))
+            if max(bounds.width, bounds.height) >= 0.035 { return true }
+        }
+        return false
     }
 
     static func path(for points: [CGPoint]) -> CGPath {
@@ -28,11 +38,20 @@ struct DigitDrawing {
         if points.count > 1 { path.addLines(between: points) }
         return path
     }
+}
 
+extension PadDrawing where Value == Int {
+    static func recognizeDigit(_ ink: PadDrawing) -> Int? {
+        StrokeRasterizer.rasterize(ink.path).map(NeoMNIST.predict)
+    }
+}
+
+enum StrokeRasterizer {
     /// Fit the ink into a 20-pixel box, then center its mass as in MNIST.
-    private static func rasterize(_ path: CGPath) -> [UInt8]? {
+    static func rasterize(_ path: CGPath) -> [UInt8]? {
         let bounds = path.boundingBoxOfPath
         let scale = 17 / max(bounds.width, bounds.height)
+        guard scale.isFinite, scale > 0 else { return nil }
         let side = 28
         var pixels = [UInt8](repeating: 0, count: side * side)
         let rendered = pixels.withUnsafeMutableBytes { buffer -> Bool in

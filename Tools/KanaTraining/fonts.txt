@@ -1,0 +1,10 @@
+kleeone/KleeOne-Regular.ttf
+yomogi/Yomogi-Regular.ttf
+zenkurenaido/ZenKurenaido-Regular.ttf
+hachimarupop/HachiMaruPop-Regular.ttf
+kiwimaru/KiwiMaru-Regular.ttf
+yuseimagic/YuseiMagic-Regular.ttf
+zenmarugothic/ZenMaruGothic-Regular.ttf
+yujisyuku/YujiSyuku-Regular.ttf
+yujiboku/YujiBoku-Regular.ttf
+yujimai/YujiMai-Regular.ttf
