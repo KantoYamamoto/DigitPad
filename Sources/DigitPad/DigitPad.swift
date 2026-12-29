@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A square handwriting surface for one decimal digit.
 ///
-/// The default surface is transparent. Use `.tint(_:)` for the ink and
+/// The transparent drawing surface has an ideal size of 200 × 200 points.
+/// It scales to fit the size proposed by its parent. Use `.tint(_:)` for the ink and
 /// `.foregroundStyle(_:)` for the result in the optional controls.
 ///
 ///     @State private var digit: Int?
@@ -58,6 +59,8 @@ public struct DigitPad: View {
 
     private var surface: some View {
         Color.clear
+            // Apply the ideal size inside the aspect ratio so either dimension can set the square.
+            .frame(idealWidth: 200, idealHeight: 200)
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 GeometryReader { proxy in

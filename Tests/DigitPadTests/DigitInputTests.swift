@@ -8,6 +8,7 @@ final class DigitInputTests: XCTestCase {
     private let bottom = CGPoint(x: 0.5, y: 0.9)
     private let middle = CGPoint(x: 0.5, y: 0.5)
 
+    @MainActor
     private final class Model {
         var digit: Int?
         var acceptsChanges = true
@@ -17,7 +18,8 @@ final class DigitInputTests: XCTestCase {
         }
     }
 
-    func testExternalEditCancelsDragUntilLiftAndAllowsNextStroke() {
+    @MainActor
+    func testExternalEditCancelsDragUntilLiftAndAllowsNextStroke() async {
         for replacement: Int? in [nil, 3] {
             let model = Model()
             var input = DigitInput()
@@ -40,7 +42,8 @@ final class DigitInputTests: XCTestCase {
         }
     }
 
-    func testResetOfPresetValueCancelsFirstStroke() {
+    @MainActor
+    func testResetOfPresetValueCancelsFirstStroke() async {
         let model = Model()
         model.digit = 3
         var input = DigitInput()
@@ -53,7 +56,8 @@ final class DigitInputTests: XCTestCase {
         XCTAssertTrue(input.drawing.path.isEmpty)
     }
 
-    func testRejectedPredictionLeavesNoInk() {
+    @MainActor
+    func testRejectedPredictionLeavesNoInk() async {
         var input = DigitInput()
         input.move(from: top, to: middle)
         input.finish(at: bottom, value: .constant(nil))
@@ -62,7 +66,8 @@ final class DigitInputTests: XCTestCase {
         XCTAssertTrue(input.currentStroke.isEmpty)
     }
 
-    func testRejectedSecondStrokePreservesFirstStroke() {
+    @MainActor
+    func testRejectedSecondStrokePreservesFirstStroke() async {
         let model = Model()
         var input = DigitInput()
         input.move(from: top, to: bottom)
@@ -77,7 +82,8 @@ final class DigitInputTests: XCTestCase {
         XCTAssertEqual(input.drawing.path, previous)
     }
 
-    func testRejectedClearPreservesAcceptedInk() {
+    @MainActor
+    func testRejectedClearPreservesAcceptedInk() async {
         let model = Model()
         var input = DigitInput()
         input.move(from: top, to: middle)
@@ -93,7 +99,8 @@ final class DigitInputTests: XCTestCase {
         XCTAssertTrue(input.drawing.path.isEmpty)
     }
 
-    func testCancelledGestureDoesNotJoinTheNextStroke() {
+    @MainActor
+    func testCancelledGestureDoesNotJoinTheNextStroke() async {
         var input = DigitInput()
         input.move(from: .zero, to: middle)
         input.endDrag()

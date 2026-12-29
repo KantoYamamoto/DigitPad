@@ -3,20 +3,48 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   test:
-    # Use the Intel pool while macOS arm64 jobs time out waiting for a runner.
+    name: macOS tests and iOS build (Intel)
     runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Test recognition on macOS
-        run: swift test --configuration release
+      - name: Test with complete concurrency checking
+        run: swift test --configuration release -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
       - name: Build for iOS
         run: xcodebuild -scheme DigitPad -destination 'generic/platform=iOS' -configuration Release CODE_SIGNING_ALLOWED=NO build
+
+  xcode-27:
+    name: Swift 6 and Apple platforms (Xcode 27)
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Build the Swift 6 example as a client package
+        run: swift build --package-path Examples --configuration release
+      - name: Run tests in Swift 6 mode on the iOS simulator
+        run: |
+          xcodebuild -scheme DigitPad -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -parallel-testing-enabled NO SWIFT_VERSION=6.0 SWIFT_TREAT_WARNINGS_AS_ERRORS=YES test
+      - name: Build all supported platforms
+        run: |
+          for target in iOS macOS 'macOS,variant=Mac Catalyst' watchOS visionOS; do
+            xcodebuild -scheme DigitPad -destination "generic/platform=$target" \
+              -configuration Release CODE_SIGNING_ALLOWED=NO build
+          done
