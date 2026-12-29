@@ -79,6 +79,8 @@ The public Swift API initially scored 89/100 with one missing prediction. Applyi
 
 ## Disk, memory and latency
 
+These measurements used the original 57-byte ASCII digit seed. DigitPad now [packs it into 47 bytes](../Handwriting.md#digit-seed-storage) and restores the same 57 bytes during initialization. The kana models are unchanged.
+
 | Payload | Digits | Hiragana | Katakana |
 | --- | ---: | ---: | ---: |
 | Seed data | 57 B | 7,296 B | 7,296 B |

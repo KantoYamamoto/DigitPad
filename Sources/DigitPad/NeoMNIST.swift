@@ -7,9 +7,35 @@ import Foundation
 /// The lookup table follows the approach in [Yasuhiro Matsumoto's Go port](https://github.com/mattn/go-neo-mnist).
 /// Adapted from https://github.com/KantoYamamoto/swift-neo-mnist
 enum NeoMNIST {
-    private static let seed = "+0GZe1hI-YUmra./_J&UyWxx=xq3f+2_e|#p&fw&0 &SsG-R.b%]Ho@9P"
+    // The 57 printable ASCII characters are base-95 digits (space = 0).
+    // Store their value as one big-endian integer. Only the digit seed uses this format.
+    static var packedSeed: [UInt8] {
+        [
+            0x0a, 0x82, 0xd3, 0xea, 0x3c, 0x30, 0x00, 0x47, 0x09, 0x29, 0x36, 0x90,
+            0xa7, 0xe0, 0x04, 0x74, 0x0b, 0x29, 0xab, 0x38, 0x9d, 0x15, 0xc7, 0x7a,
+            0x04, 0x53, 0x24, 0xc7, 0x41, 0xac, 0x6d, 0x18, 0x14, 0xfe, 0xb2, 0xcd,
+            0x6e, 0xf4, 0x6c, 0xd5, 0x13, 0x32, 0x72, 0x49, 0x3f, 0x71, 0x5b,
+        ]
+    }
 
-    private static let classifier = NeoClassifier(labels: 10, seeds: Array(seed.utf8))
+    static func unpackSeed() -> [UInt8] {
+        var quotient = packedSeed
+        var seed = [UInt8](repeating: 0, count: 57)
+        // Each division by 95 recovers the last remaining character.
+        // Keep the original width so leading spaces survive.
+        for i in seed.indices.reversed() {
+            var remainder = 0
+            for j in quotient.indices {
+                let value = remainder * 256 + Int(quotient[j])
+                quotient[j] = UInt8(value / 95)
+                remainder = value % 95
+            }
+            seed[i] = UInt8(remainder + 32)
+        }
+        return seed
+    }
+
+    private static let classifier = NeoClassifier(labels: 10, seeds: unpackSeed())
 
     static func predict(_ pixels: [UInt8]) -> Int {
         classifier.predict(pixels)

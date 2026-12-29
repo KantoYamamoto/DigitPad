@@ -135,7 +135,7 @@ In Xcode, choose **Add Package Dependencies**, enter `https://github.com/KantoYa
 
 ## Digit recognition and testing
 
-DigitPad fits the strokes into a 20-pixel box, centers the ink by mass on a 28×28 grayscale bitmap, and scores all ten digits. The classifier derives 570 weights from 57 ASCII characters using wrapping integer multiplication.
+DigitPad fits the strokes into a 20-pixel box, centers the ink by mass on a 28×28 grayscale bitmap, and scores all ten digits. DigitPad stores the digit seed in 47 bytes. At initialization, it restores the original 57 ASCII characters and derives 570 weights using wrapping integer multiplication.
 
 On the original MNIST test set, the internal classifier matched the NumPy predictions on all 10,000 images and classified 9,511 correctly. **The 95.11% score applies to MNIST images.** Accuracy on live handwriting depends on stroke shape and writing style. Even a scribble can yield a digit, so let users review the result.
 
