@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 /// A classifier for handwritten digits in 28×28 grayscale images.
@@ -8,42 +9,91 @@ import Foundation
 enum NeoMNIST {
     private static let seed = "+0GZe1hI-YUmra./_J&UyWxx=xq3f+2_e|#p&fw&0 &SsG-R.b%]Ho@9P"
 
+    private static let classifier = NeoClassifier(labels: 10, seeds: Array(seed.utf8))
+
+    static func predict(_ pixels: [UInt8]) -> Int {
+        classifier.predict(pixels)
+    }
+
     // Start once at first appearance. Prediction can still initialize the table
     // synchronously if used without a view.
-    private static let warmup = Task.detached(priority: .userInitiated) { _ = table }
+    private static let warmup = Task.detached(priority: .userInitiated) { _ = classifier }
 
     static func prepare() {
         _ = warmup
     }
+}
 
-    // Flattened in the order [pixel][derivative axis (3)][gradient component (2)][digit (10)].
-    private static let table: [Double] = {
-        var result = [Double](repeating: 0, count: 784 * 6 * 10)
-        for (i, byte) in seed.utf8.enumerated() {
-            var power: Int64 = 1
-            var weights = [Double]()
-            for exponent in 1...20 {
-                power = power &* Int64(byte)
-                if exponent >= 11 { weights.append(Double(power)) }
+/// The same image features and byte-to-ten-weight decoder serve every alphabet.
+package struct NeoClassifier: Sendable {
+    private let labels: Int
+    private let coefficients: [Double]
+
+    // Seeds are ordered by refinement pass, then feature, then group of ten labels.
+    // The digit model uses one pass and one group. Later passes correct the
+    // approximation error of the earlier ones for the larger kana alphabets.
+    package init(labels: Int, seeds: [UInt8]) {
+        let groups = (labels + 9) / 10
+        let stride = 57 * groups
+        precondition(labels > 0 && !seeds.isEmpty && seeds.count.isMultiple(of: stride))
+        self.labels = labels
+        var weights = [Double](repeating: 0, count: 57 * labels)
+        var scale = 1.0
+        for pass in 0..<(seeds.count / stride) {
+            for feature in 0..<57 {
+                for group in 0..<groups {
+                    let byte = seeds[pass * stride + feature * groups + group]
+                    var power: Int64 = 1
+                    for exponent in 1...20 {
+                        power = power &* Int64(byte)
+                        let label = 10 * group + exponent - 11
+                        if exponent >= 11, label < labels {
+                            weights[feature * labels + label] += scale * Double(power)
+                        }
+                    }
+                }
             }
+            scale *= 0.7
+        }
+        coefficients = Self.fold(weights: weights, labels: labels)
+        _ = Self.spatial
+    }
 
-            // Map index i in the transposed slice back to the original
-            // irfftn output coordinates for shape (3, 2, 28, 54).
-            let fx = i / 18, fy = i / 6 % 3, component = i / 3 % 2, axis = i % 3
+    // The first 57 values of the transposed irfftn slice share just ten
+    // spatial frequencies. Split cos(phase + offset) into its sine and cosine
+    // products so the spatial table is shared by all scripts.
+    private static let spatial: [Double] = {
+        var matrix = [Double](repeating: 0, count: 20 * 784)
+        for frequency in 0..<10 {
+            let fx = frequency / 3, fy = frequency % 3
             for pixel in 0..<784 {
                 let x = pixel % 28, y = pixel / 28
-                let phase = Double(fx * x) / 54 + Double(fy * y) / 28
+                let phase = 2 * Double.pi * (Double(fx * x) / 54 + Double(fy * y) / 28)
                 let scale = (x == 0 || x == 27) ? 1.0 : 2.0
-                for channel in 0..<6 {
-                    let offset = Double(axis * (channel / 2)) / 3 + Double(component * (channel % 2)) / 2
-                    let factor = scale * cos(2 * .pi * (phase + offset))
-                    let base = (pixel * 6 + channel) * 10
-                    for d in 0..<10 { result[base + d] += weights[d] * factor }
+                matrix[pixel * 20 + 2 * frequency] = scale * cos(phase)
+                matrix[pixel * 20 + 2 * frequency + 1] = -scale * sin(phase)
+            }
+        }
+        return matrix
+    }()
+
+    private static func fold(weights: [Double], labels: Int) -> [Double] {
+        var result = [Double](repeating: 0, count: 20 * 6 * labels)
+        for i in 0..<57 {
+            let frequency = i / 6, component = i / 3 % 2, axis = i % 3
+            for channel in 0..<6 {
+                let offset = Double(axis * (channel / 2)) / 3 + Double(component * (channel % 2)) / 2
+                let phase = 2 * Double.pi * offset
+                let base = (channel * 20 + 2 * frequency) * labels
+                for d in 0..<labels {
+                    let weight = weights[i * labels + d]
+                    result[base + d] += weight * cos(phase)
+                    result[base + labels + d] += weight * sin(phase)
                 }
             }
         }
         return result
-    }()
+    }
 
     // Match numpy.gradient with one-sided differences at the edges and central differences elsewhere.
     private static func derivative(_ values: [Double], _ i: Int, stride: Int) -> Double {
@@ -53,32 +103,28 @@ enum NeoMNIST {
         return (values[i + stride] - values[i - stride]) / 2
     }
 
-    /// Predicts the digit in a 28×28 grayscale image.
-    ///
-    /// - Parameter pixels: A bright digit on a black background, in row-major order
-    ///   starting at the top left. Values range from 0 (black) to 255 (white).
-    /// - Precondition: `pixels` must contain exactly 784 values.
-    /// - Returns: A digit from 0 to 9. The smallest digit wins a tie.
-    static func predict(_ pixels: [UInt8]) -> Int {
+    /// Returns the label index with the lowest score, breaking ties in label order.
+    package func predict(_ pixels: [UInt8]) -> Int {
         precondition(pixels.count == 784, "Expected 784 pixels for a 28×28 image")
         let values = pixels.map(Double.init)
-        let dy = values.indices.map { derivative(values, $0, stride: 28) }
-        let dx = values.indices.map { derivative(values, $0, stride: 1) }
-        var scores = [Double](repeating: 0, count: 10)
-        let coefficients = table
+        let dy = values.indices.map { Self.derivative(values, $0, stride: 28) }
+        let dx = values.indices.map { Self.derivative(values, $0, stride: 1) }
+        var products = [Double](repeating: 0, count: 784 * 6)
         for i in values.indices where values[i] != 0 {
-            let delta = dx[i] - dy[i]
-            let features = [
-                delta, delta,
-                derivative(dy, i, stride: 28), derivative(dx, i, stride: 28),
-                derivative(dy, i, stride: 1), derivative(dx, i, stride: 1)
-            ]
-            for channel in 0..<6 {
-                let value = values[i] * features[channel]
-                let base = (i * 6 + channel) * 10
-                for d in 0..<10 { scores[d] += value * coefficients[base + d] }
-            }
+            let value = values[i]
+            products[i] = value * (dx[i] - dy[i])
+            products[1 * 784 + i] = products[i]
+            products[2 * 784 + i] = value * Self.derivative(dy, i, stride: 28)
+            products[3 * 784 + i] = value * Self.derivative(dx, i, stride: 28)
+            products[4 * 784 + i] = value * Self.derivative(dy, i, stride: 1)
+            products[5 * 784 + i] = value * Self.derivative(dx, i, stride: 1)
         }
+
+        // [6, 784] × [784, 20], then [1, 120] × [120, labels].
+        var projected = [Double](repeating: 0, count: 120)
+        var scores = [Double](repeating: 0, count: labels)
+        vDSP_mmulD(products, 1, Self.spatial, 1, &projected, 1, 6, 20, 784)
+        vDSP_mmulD(projected, 1, coefficients, 1, &scores, 1, 1, vDSP_Length(labels), 120)
         return scores.indices.min { scores[$0] < scores[$1] }!
     }
 }

@@ -20,7 +20,7 @@ jobs:
       - name: Test with complete concurrency checking
         run: swift test --configuration release -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
       - name: Build for iOS
-        run: xcodebuild -scheme DigitPad -destination 'generic/platform=iOS' -configuration Release CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -scheme DigitPad-Package -destination 'generic/platform=iOS' -configuration Release CODE_SIGNING_ALLOWED=NO build
 
   xcode-27:
     name: Swift 6 and Apple platforms (Xcode 27)
@@ -40,11 +40,11 @@ jobs:
         run: swift build --package-path Examples --configuration release
       - name: Run tests in Swift 6 mode on the iOS simulator
         run: |
-          xcodebuild -scheme DigitPad -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+          xcodebuild -scheme DigitPad-Package -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -parallel-testing-enabled NO SWIFT_VERSION=6.0 SWIFT_TREAT_WARNINGS_AS_ERRORS=YES test
       - name: Build all supported platforms
         run: |
           for target in iOS macOS 'macOS,variant=Mac Catalyst' watchOS visionOS; do
-            xcodebuild -scheme DigitPad -destination "generic/platform=$target" \
+            xcodebuild -scheme DigitPad-Package -destination "generic/platform=$target" \
               -configuration Release CODE_SIGNING_ALLOWED=NO build
           done

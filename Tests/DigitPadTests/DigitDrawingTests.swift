@@ -46,12 +46,12 @@ final class DigitDrawingTests: XCTestCase {
         for (digit, strokes) in digits.enumerated() {
             for scale in [1.0, 0.5, 0.25] {
                 for offset in scale == 1 ? [0.0] : [0.0, (1 - scale) / 2, 1 - scale] {
-                    var drawing = DigitDrawing()
+                    var drawing = PadDrawing<Int>()
                     for stroke in strokes {
                         let points = stroke.map { x, y in
                             CGPoint(x: offset + scale * Double(x) / 100, y: offset + scale * Double(y) / 100)
                         }
-                        XCTAssertNotNil(drawing.append(points))
+                        XCTAssertNotNil(drawing.drawDigit(points))
                     }
                     XCTAssertEqual(drawing.prediction, digit, "Input \(digit), scale \(scale), offset \(offset)")
                 }
@@ -60,29 +60,35 @@ final class DigitDrawingTests: XCTestCase {
     }
 
     func testTapDoesNotProduceADigit() {
-        var drawing = DigitDrawing()
-        XCTAssertNil(drawing.append([]))
-        XCTAssertNil(drawing.append([.zero]))
-        XCTAssertNil(drawing.append([.zero, .zero]))
-        XCTAssertNil(drawing.append([.zero, CGPoint(x: 0.01, y: 0.02)]))
+        var drawing = PadDrawing<Int>()
+        XCTAssertNil(drawing.drawDigit([]))
+        XCTAssertNil(drawing.drawDigit([.zero]))
+        XCTAssertNil(drawing.drawDigit([.zero, .zero]))
+        XCTAssertNil(drawing.drawDigit([.zero, CGPoint(x: 0.01, y: 0.02)]))
         XCTAssertNil(drawing.prediction)
         XCTAssertTrue(drawing.path.isEmpty)
     }
 
     func testTapPreservesPreviousInk() {
-        var drawing = DigitDrawing()
+        var drawing = PadDrawing<Int>()
         let line = [CGPoint(x: 0.5, y: 0.1), CGPoint(x: 0.5, y: 0.9)]
-        XCTAssertEqual(drawing.append(line), 1)
-        XCTAssertNil(drawing.append([.zero, .zero]))
+        XCTAssertEqual(drawing.drawDigit(line), 1)
+        XCTAssertNil(drawing.drawDigit([.zero, .zero]))
         XCTAssertEqual(drawing.prediction, 1)
-        XCTAssertEqual(drawing.path, DigitDrawing.path(for: line))
+        XCTAssertEqual(drawing.path, PadDrawing<Int>.path(for: line))
     }
 
     func testSmallOffCenterSeven() {
-        var drawing = DigitDrawing()
-        let digit = drawing.append([
+        var drawing = PadDrawing<Int>()
+        let digit = drawing.drawDigit([
             CGPoint(x: 0.03, y: 0.7), CGPoint(x: 0.23, y: 0.7), CGPoint(x: 0.10, y: 0.94),
         ])
         XCTAssertEqual(digit, 7)
+    }
+}
+
+private extension PadDrawing where Value == Int {
+    mutating func drawDigit(_ points: [CGPoint]) -> Int? {
+        append(points, recognize: Self.recognizeDigit) ? prediction : nil
     }
 }
