@@ -91,6 +91,10 @@ let marks = HandwritingRecognizer(id: "marks", characters: ["−", "|"]) { strok
 
 Pass `marks` to `HandwritingPad(value: $character, recognizer: marks)`. The closure runs synchronously after each stroke. It receives all strokes in drawing order, with coordinates in the unit square and the origin at the top left. Return a listed character or `nil` to keep collecting ink. The character list sets VoiceOver adjustment order. Use the card eraser or change the view's `.id` to discard pending ink while the value is already `nil`.
 
+## Research
+
+How much accuracy does a 57-byte seed retain as the alphabet grows? The [English report](Documentation/Research/NeoKana.md) and [Japanese report](Documentation/Research/NeoKana.ja.md) compare seed budgets, measured handwriting accuracy, app size, runtime memory and latency. Both include instructions for reproducing the experiments.
+
 ## Appearance
 
 To get the built-in controls shown in the demo, use the card style. Set the ink and eraser color with `.tint` and the result text color with `.foregroundStyle`.

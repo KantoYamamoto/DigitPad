@@ -8,15 +8,14 @@ from scipy.optimize import minimize
 from scipy.special import softmax
 
 HERE = Path(__file__).parent
-ROOT = Path(sys.argv[1])
 
 
-def glyphs(labels):
+def glyphs(root, labels):
     """Vary stroke thickness and aspect ratios of open-source font glyphs."""
     rng = np.random.default_rng(72)
     images = []
     for path in (HERE / 'fonts.txt').read_text().splitlines():
-        font = ImageFont.truetype(ROOT / 'fonts' / Path(path).name, 96)
+        font = ImageFont.truetype(root / 'fonts' / Path(path).name, 96)
         for label in labels:
             image = Image.new('L', (160, 160))
             ImageDraw.Draw(image).text((80, 80), label, 255, font=font, anchor='mm')
@@ -37,13 +36,13 @@ def glyphs(labels):
     return np.array(images).reshape(-1, len(labels), 16, 28, 28).swapaxes(1, 2).reshape(-1, 28, 28)
 
 
-def features(images):
+def features(images, count=57):
     """Batched equivalent of the NumPy classifier's transposed irfftn slice."""
     x = images.astype(np.float64)
     g = np.stack(np.gradient(x, axis=(1, 2)), axis=1)
     gg = np.stack(np.gradient(g, axis=(1, 2, 3)), axis=1)
     spectrum = np.fft.irfftn(gg * x[:, None, None], axes=(1, 2, 3, 4))
-    return spectrum.transpose(0, 4, 3, 2, 1)[:, :4, :3].reshape(len(x), -1)[:, :57]
+    return spectrum.transpose(0, 4, 3, 2, 1)[:, :6, :3].reshape(len(x), -1)[:, :count]
 
 
 def fit(x, y, classes):
@@ -54,14 +53,14 @@ def fit(x, y, classes):
     targets = np.eye(classes)[y]
 
     def objective(flat):
-        logits = z @ flat.reshape(57, classes)
+        logits = z @ flat.reshape(x.shape[1], classes)
         p = softmax(logits, axis=1)
         loss = -np.log(p[np.arange(len(x)), y]).sum() + 0.5 * (flat @ flat)
         return loss, (z.T @ (p - targets)).ravel() + flat
 
-    solution = minimize(objective, np.zeros(57 * classes), jac=True, method='L-BFGS-B',
+    solution = minimize(objective, np.zeros(x.shape[1] * classes), jac=True, method='L-BFGS-B',
                         options={'maxiter': 90})
-    return -transform @ solution.x.reshape(57, classes)
+    return -transform @ solution.x.reshape(x.shape[1], classes)
 
 
 def pack(x, weights):
@@ -101,24 +100,27 @@ def pack(x, weights):
     return approx[:, :n], seeds
 
 
-def train(script):
-    labels = (ROOT / (script + '.txt')).read_text()
+def train(root, script):
+    labels = (root / (script + '.txt')).read_text()
     n = len(labels)
-    images = np.fromfile(ROOT / (script + '.bin'), dtype=np.uint8).reshape(-1, 28, 28)
-    data = np.concatenate([images, glyphs(labels)])
-    x = np.concatenate([features(data[i:i+256]) for i in range(0, len(data), 256)])
+    images = np.fromfile(root / (script + '.bin'), dtype=np.uint8).reshape(-1, 28, 28)
+    data = np.concatenate([images, glyphs(root, labels)])
+    full = np.concatenate([features(data[i:i+256], 108) for i in range(0, len(data), 256)])
+    np.save(root / (script + '.npy'), full)
+    x = full[:, :57].copy()
     y = np.arange(len(x)) % n
     validation = (np.arange(len(x)) // n % 10) == 9
     weights = fit(x[~validation], y[~validation], n)
     approx, seeds = pack(x[~validation], weights)
-    seeds.tofile(ROOT / (script + '.model'))
+    seeds.tofile(root / (script + '.model'))
     predictions = np.argmin(x[validation] @ approx, axis=1)
-    data[validation].tofile(ROOT / (script + '.images'))
-    predictions.astype(np.uint8).tofile(ROOT / (script + '.predictions'))
+    data[validation].tofile(root / (script + '.images'))
+    predictions.astype(np.uint8).tofile(root / (script + '.predictions'))
     print(script, labels, flush=True)
     print('Synthetic validation:', (predictions == y[validation]).sum(), '/', len(predictions),
           'Packed bytes:', seeds.size, flush=True)
 
 
-for script in ['hiragana', 'katakana']:
-    train(script)
+if __name__ == '__main__':
+    for script in ['hiragana', 'katakana']:
+        train(Path(sys.argv[1]), script)
