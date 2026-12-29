@@ -7,8 +7,8 @@ import XCTest
 
 final class DigitPadStyleTests: XCTestCase {
     func testAccessibilityStringsAreBundledInBothLanguages() throws {
-        let labels = ["Digit", "Empty", "Clear"]
-        for (language, expected) in [("en", labels), ("ja", ["数字入力", "未入力", "消去"])] {
+        let labels = ["Digit", "Empty", "Clear", "Character"]
+        for (language, expected) in [("en", labels), ("ja", ["数字入力", "未入力", "消去", "文字入力"])] {
             let url = try XCTUnwrap(Bundle.module.url(forResource: language, withExtension: "lproj"))
             let bundle = try XCTUnwrap(Bundle(url: url))
             XCTAssertEqual(labels.map { bundle.localizedString(forKey: $0, value: "missing", table: nil) }, expected)

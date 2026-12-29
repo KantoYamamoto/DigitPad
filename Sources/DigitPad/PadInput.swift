@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Keeps the accepted ink separate from the gesture currently in progress.
-struct DigitInput {
-    private(set) var drawing = DigitDrawing()
+struct PadInput<Value: Equatable> {
+    private(set) var drawing = PadDrawing<Value>()
     private(set) var currentStroke: [CGPoint] = []
     private var ignoresDrag = false
 
@@ -12,16 +12,20 @@ struct DigitInput {
         if point != currentStroke.last { currentStroke.append(point) }
     }
 
-    mutating func finish(at point: CGPoint, value: Binding<Int?>) {
+    mutating func finish(
+        at point: CGPoint,
+        value: Binding<Value?>,
+        recognize: (PadDrawing<Value>) -> Value?
+    ) {
         defer { endDrag() }
         guard !currentStroke.isEmpty else { return }
         if point != currentStroke.last { currentStroke.append(point) }
 
         // A custom binding may reject or transform a prediction.
         var candidate = drawing
-        guard let digit = candidate.append(currentStroke) else { return }
-        value.wrappedValue = digit
-        if value.wrappedValue == digit { drawing = candidate }
+        guard candidate.append(currentStroke, recognize: recognize) else { return }
+        value.wrappedValue = candidate.prediction
+        if value.wrappedValue == candidate.prediction { drawing = candidate }
     }
 
     mutating func endDrag() {
@@ -29,11 +33,11 @@ struct DigitInput {
         ignoresDrag = false
     }
 
-    mutating func valueChanged(to digit: Int?) {
-        if !currentStroke.isEmpty || digit != drawing.prediction { reset() }
+    mutating func valueChanged(to result: Value?) {
+        if !currentStroke.isEmpty || result != drawing.prediction { reset() }
     }
 
-    mutating func clear(value: Binding<Int?>) {
+    mutating func clear(value: Binding<Value?>) {
         value.wrappedValue = nil
         if value.wrappedValue == nil { reset() }
     }
@@ -42,6 +46,6 @@ struct DigitInput {
         // DragGesture keeps reporting the original startLocation until lift-off.
         if !currentStroke.isEmpty { ignoresDrag = true }
         currentStroke = []
-        drawing = DigitDrawing()
+        drawing = PadDrawing<Value>()
     }
 }

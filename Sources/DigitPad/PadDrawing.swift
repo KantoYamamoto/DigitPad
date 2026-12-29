@@ -1,32 +1,35 @@
 import CoreGraphics
 
 /// Each stroke is a separate polyline in the unit square, with the origin at the top left.
-struct DigitDrawing {
+struct PadDrawing<Value> {
     private(set) var path: CGPath = CGMutablePath()
-    private(set) var prediction: Int?
+    private(set) var strokes: [[CGPoint]] = []
+    private(set) var prediction: Value?
 
-    /// Returns the new prediction, or nil if the gesture was ignored.
-    @discardableResult
-    mutating func append(_ points: [CGPoint]) -> Int? {
-        guard points.count > 1 else { return nil }
+    /// A valid stroke can be part of a character even before it has a prediction.
+    mutating func append(_ points: [CGPoint], recognize: (PadDrawing) -> Value?) -> Bool {
+        guard points.count > 1 else { return false }
         let stroke = Self.path(for: points)
         let bounds = stroke.boundingBoxOfPath
-        // A tap or a slight tremor should neither predict zero nor disturb a previous digit.
-        guard !bounds.isNull, max(bounds.width, bounds.height) >= 0.035 else { return nil }
-
-        // Never mutate an accepted path while evaluating a tentative stroke.
-        guard let candidate = path.mutableCopy() else { return nil }
+        guard !bounds.isNull, max(bounds.width, bounds.height) >= 0.035,
+              let candidate = path.mutableCopy() else { return false }
         candidate.addPath(stroke)
-        guard let pixels = Self.rasterize(candidate) else { return nil }
         path = candidate
-        prediction = NeoMNIST.predict(pixels)
-        return prediction
+        strokes.append(points)
+        prediction = recognize(self)
+        return true
     }
 
     static func path(for points: [CGPoint]) -> CGPath {
         let path = CGMutablePath()
         if points.count > 1 { path.addLines(between: points) }
         return path
+    }
+}
+
+extension PadDrawing where Value == Int {
+    static func recognizeDigit(_ ink: PadDrawing) -> Int? {
+        rasterize(ink.path).map(NeoMNIST.predict)
     }
 
     /// Fit the ink into a 20-pixel box, then center its mass as in MNIST.

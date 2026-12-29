@@ -45,6 +45,52 @@ struct ContentView: View {
 
 Each stroke updates the prediction using all the ink on the pad. Taps and very short marks are ignored. For multi-digit entry, let the user confirm each digit before appending it. The [DigitEntry example](Examples/DigitEntry.swift) includes an Xcode preview and preserves leading zeros.
 
+## Hiragana, katakana, and custom writing systems
+
+The character API is available in this source revision. The 0.2.2 release supports digits only. To try kana, add both the `DigitPad` and `DigitPadKana` products from the same checkout. Apps that use digits or their own alphabet can omit `DigitPadKana`.
+
+```swift
+import DigitPad
+import DigitPadKana
+import SwiftUI
+
+struct KanaEntry: View {
+    @State private var character: Character?
+    @State private var useKatakana = false
+
+    var body: some View {
+        VStack {
+            Toggle("Katakana", isOn: $useKatakana)
+            HandwritingPad(
+                value: $character,
+                recognizer: useKatakana ? .katakana : .hiragana
+            )
+            .digitPadStyle(.card)
+            .frame(maxWidth: 240)
+        }
+    }
+}
+```
+
+Write one full-size character using conventional stroke order and direction. Each recognizer covers 46 basic kana, 25 voiced and semi-voiced forms, and ゔ or ヴ. Katakana also supports ー. Add voicing marks as separate strokes after the base character. The recognizer normalizes size, so it cannot distinguish small kana such as っ from つ. There is no automatic script detection.
+
+The prediction changes as you write. Wait for confirmation before appending it to a string. Set the binding to `nil` to clear a prediction. Switching recognizer IDs clears the current ink and prediction. The [character entry example](Examples/CharacterEntry.swift) switches between both kana sets and a small Latin alphabet.
+
+### Add your own alphabet
+
+Use the `DigitPad` product alone. Define one or more examples per character. Each inner array is one stroke, with the origin at the top left. Template coordinates can use any consistent scale.
+
+```swift
+let letters = HandwritingRecognizer(id: "latin-lv", templates: [
+    ("L", [[CGPoint(x: 0, y: 0), CGPoint(x: 0, y: 8), CGPoint(x: 5, y: 8)]]),
+    ("V", [[CGPoint(x: 0, y: 0), CGPoint(x: 4, y: 8), CGPoint(x: 8, y: 0)]])
+])
+```
+
+Pass the result to `HandwritingPad(value: $character, recognizer: letters)`. Build the recognizer once and reuse it. For a custom engine, use `HandwritingRecognizer(id:characters:recognize:)`. The closure receives all strokes in unit-square coordinates and runs synchronously on pen lift. Return a listed character or `nil` to keep collecting ink. The character list also defines VoiceOver adjustment order. Use the card's eraser or change the view's `.id` to discard pending ink when the binding is already `nil`.
+
+Template matching always selects the closest available example for valid ink. A scribble can produce a character. See [how recognition works and what was tested](Documentation/Handwriting.md).
+
 ## Appearance
 
 To get the built-in controls shown in the demo, use the card style. Set the ink and eraser color with `.tint` and the result text color with `.foregroundStyle`.
@@ -83,7 +129,7 @@ In Xcode, choose **Add Package Dependencies**, enter `https://github.com/KantoYa
 .package(url: "https://github.com/KantoYamamoto/DigitPad.git", .upToNextMinor(from: "0.2.2"))
 ```
 
-## Recognition and testing
+## Digit recognition and testing
 
 DigitPad fits the strokes into a 20-pixel box, centers the ink by mass on a 28×28 grayscale bitmap, and scores all ten digits. The classifier derives 570 weights from 57 ASCII characters using wrapping integer multiplication.
 
@@ -91,7 +137,7 @@ On the original MNIST test set, the internal classifier matched the NumPy predic
 
 Run `swift test` on macOS to exercise the complete stroke-to-digit pipeline with synthetic traces for 0–9, including a two-stroke 4, a small off-center 7, and accidental taps. The tests also cover interrupted gestures, rejected binding updates, layout sizing, transparency, guide and control visibility, and localization resources. They run offline. The [classifier project](https://github.com/KantoYamamoto/swift-neo-mnist) provides a separate MNIST verification script.
 
-To check the [example](Examples/DigitEntry.swift) against the local package's public API, run `swift build --package-path Examples` on macOS with Swift 6 or later.
+To check both [examples](Examples) against the local package's public API, run `swift build --package-path Examples` on macOS with Swift 6 or later.
 
 ## Credits and license
 
