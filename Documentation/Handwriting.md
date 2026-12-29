@@ -1,6 +1,12 @@
 # Image-based recognition for digits and kana
 
-[DigitPad](../Sources/DigitPad/DigitPad.swift) and [HandwritingPad](../Sources/DigitPad/HandwritingPad.swift) use the same rasterizer and [NeoClassifier](../Sources/DigitPad/NeoMNIST.swift) for the built-in scripts. The original digit model still uses its 57 ASCII bytes. The optional [kana product](../Sources/DigitPadKana) provides separate learned seeds for 72 hiragana and 73 katakana.
+[DigitPad](../Sources/DigitPad/DigitPad.swift) and [HandwritingPad](../Sources/DigitPad/HandwritingPad.swift) use the same rasterizer and [NeoClassifier](../Sources/DigitPad/NeoMNIST.swift) for the built-in scripts. The digit model stores its 57 printable ASCII characters in 47 bytes. The optional [kana product](../Sources/DigitPadKana) provides separate learned seeds for 72 hiragana and 73 katakana.
+
+## Digit seed storage
+
+Printable ASCII covers 95 values from space through `~`. Starting with zero, replace the accumulator with `95 * accumulator + byte - 32` for each character. The 57 base-95 digits fit in a 375-bit integer, stored in 47 bytes in big-endian order. When the classifier initializes, it divides by 95 repeatedly and adds 32 to each remainder to restore the bytes in reverse order.
+
+[The seed test](../Tests/DigitPadTests/NeoMNISTTests.swift) compares all 57 bytes with the original string. The 10-byte saving applies to the seed alone. The decoder also takes space in the executable.
 
 ## What is shared
 
