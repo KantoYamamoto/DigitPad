@@ -89,6 +89,8 @@ DigitPad fits the strokes into a 20-pixel box, centers the ink by mass on a 28×
 
 On the original MNIST test set, the internal classifier matched the NumPy predictions on all 10,000 images and classified 9,511 correctly. **The 95.11% score applies to MNIST images.** Accuracy on live handwriting depends on stroke shape and writing style. Even a scribble can yield a digit, so let users review the result.
 
+An [experiment with λM](Documentation/Research/LambdaM.md) ([日本語](Documentation/Research/LambdaM.ja.md)) compares both classifiers on the same images and verifies a 39-byte encoding of the λM seed. DigitPad continues to use its own classifier.
+
 Run `swift test` on macOS to exercise the complete stroke-to-digit pipeline with synthetic traces for 0–9, including a two-stroke 4, a small off-center 7, and accidental taps. The tests also cover interrupted gestures, rejected binding updates, layout sizing, transparency, guide and control visibility, and localization resources. They run offline. The [classifier project](https://github.com/KantoYamamoto/swift-neo-mnist) provides a separate MNIST verification script.
 
 To check the [example](Examples/DigitEntry.swift) against the local package's public API, run `swift build --package-path Examples` on macOS with Swift 6 or later.
